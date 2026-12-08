@@ -20,6 +20,15 @@ import {
 
 const DEFAULT_SETTINGS = { ai_enabled: false, quick_access_enabled: true };
 
+/**
+ * Reads a quick_access_settings value as on/off. On MySQL/MariaDB the JSON
+ * column comes back as 1/0 (toMysqlValue stores booleans as 1/0), and on
+ * Postgres it came back as true/false, so accept both.
+ */
+export function isSettingOn(value: unknown): boolean {
+    return value === true || value === 1 || value === 'true' || value === '1';
+}
+
 async function getSettings(): Promise<{ ai_enabled: boolean; quick_access_enabled: boolean }> {
     const { data, error } = await supabaseAdmin
         .from('quick_access_settings')
@@ -28,7 +37,7 @@ async function getSettings(): Promise<{ ai_enabled: boolean; quick_access_enable
     const out = { ...DEFAULT_SETTINGS };
     for (const row of data) {
         if (row.key === 'ai_enabled' || row.key === 'quick_access_enabled') {
-            out[row.key] = row.value === true || row.value === 'true';
+            out[row.key] = isSettingOn(row.value);
         }
     }
     return out;

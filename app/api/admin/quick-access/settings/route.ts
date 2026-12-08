@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { requireSuperAdmin } from '@/lib/server/require-super-admin';
 import { supabaseAdmin } from '@/lib/supabase-admin';
+import { isSettingOn } from '@/lib/quick-access-server';
 
 const VALID_KEYS = ['ai_enabled', 'quick_access_enabled'] as const;
 
@@ -20,7 +21,7 @@ export async function GET() {
         const settings: Record<string, boolean> = {};
         for (const row of data || []) {
             if (VALID_KEYS.includes(row.key as (typeof VALID_KEYS)[number])) {
-                settings[row.key] = row.value === true || row.value === 'true';
+                settings[row.key] = isSettingOn(row.value);
             }
         }
         return NextResponse.json({ settings });
