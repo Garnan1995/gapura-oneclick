@@ -109,6 +109,11 @@ export default async function proxy(request: NextRequest) {
                              path.startsWith('/api/reports/duplicates/check') ||
                              path.startsWith('/api/uploads/evidence/token') ||
                              path.startsWith('/api/uploads/evidence/public') ||
+                             // Public (no-login) JOUMPA submissions from /auth/public-report.
+                             (path === '/api/joumpa/public' && request.method === 'POST') ||
+                             // Final DOCX/PDF step of public reports. The route authorizes
+                             // itself: a scoped X-Report-Finalization-Token, or a session.
+                             (path === '/api/report-documents/finalize' && request.method === 'POST') ||
                              (path === '/api/dashboards' && request.method === 'GET') ||
                              (path.startsWith('/api/reports/analytics') && request.method === 'GET') ||
                              path === '/api/integrations/joumpa/webhook' ||

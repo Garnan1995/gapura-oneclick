@@ -94,10 +94,18 @@ export async function POST(request: Request) {
       console.error('[Public JOUMPA] Evidence link failed (non-blocking):', linkError);
     }
 
-    const documentFinalizationToken = await signReportDocumentToken({
-      reportId: row.id,
-      reportType: 'JOUMPA',
-    });
+    // The report is already saved. A signing failure must not surface as a
+    // submission failure (the client would retry and file a duplicate), so
+    // degrade to a missing token, as /api/reports/public does.
+    let documentFinalizationToken: string | null = null;
+    try {
+      documentFinalizationToken = await signReportDocumentToken({
+        reportId: row.id,
+        reportType: 'JOUMPA',
+      });
+    } catch (tokenError) {
+      console.error('[Public JOUMPA] Document finalization token signing failed:', tokenError);
+    }
 
     return NextResponse.json({
       success: true,
