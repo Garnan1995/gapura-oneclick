@@ -4,6 +4,8 @@ import { usePathname } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import Sidebar from '@/components/Sidebar';
 import { MobileNavWrapper } from '@/components/MobileNavWrapper';
+import { SwitchedAccountBanner } from '@/components/layout/SwitchedAccountBanner';
+import { SwitchNotice } from '@/components/layout/SwitchNotice';
 import { cn } from '@/lib/utils';
 
 const SIDEBAR_HIDDEN_PATHS = new Set([
@@ -43,6 +45,7 @@ export function DashboardFrame({ role, division, children }: { role: string; div
         <main className="flex-1 min-h-screen min-w-0 bg-[var(--surface-0)] flex flex-col">
           {children}
         </main>
+        <SwitchNotice />
       </div>
     );
   }
@@ -66,11 +69,13 @@ export function DashboardFrame({ role, division, children }: { role: string; div
         )}
         style={{ maxWidth: '100%', paddingLeft: sidebarVisible ? SIDEBAR_WIDTH : undefined }}
       >
+        <SwitchedAccountBanner />
         <div className="w-full min-w-0 flex-1 flex flex-col xl:pl-5">
           {children}
         </div>
       </main>
       {!isEskalasi && <MobileNavWrapper role={role} division={division} />}
+      <SwitchNotice />
     </div>
   );
 }

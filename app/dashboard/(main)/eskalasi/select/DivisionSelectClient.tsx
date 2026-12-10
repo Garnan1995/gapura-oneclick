@@ -6,9 +6,11 @@ import { motion } from 'framer-motion';
 import { mutate } from 'swr';
 import { logoutWithPwaCleanup } from '@/lib/pwa/logout';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
+import { useStaticData } from '@/lib/swr';
+import { WORKSPACE_SWITCH_ACCOUNT, setSwitchNotice } from '@/lib/workspace-switch';
 import {
     Plane, BookOpen, GraduationCap, Shield,
-    ArrowRight
+    ArrowRight, ArrowLeftRight, UserRound
 } from 'lucide-react';
 
 const divisionCards = [
@@ -77,6 +79,10 @@ export function DivisionSelectClient({ role, division }: DivisionSelectClientPro
     const [switchingCode, setSwitchingCode] = useState<string | null>(null);
     const [logoutConfirmOpen, setLogoutConfirmOpen] = useState(false);
     const router = useRouter();
+    // Whose account is in use. The select page is always reached by a full page
+    // load after a switch, so this is never a stale pre-switch response.
+    const { data: me } = useStaticData<{ full_name?: string | null; email?: string | null }>('/api/auth/me');
+    const signedInName = me?.full_name?.trim() || me?.email || null;
 
     const isEskalasi = role === 'DIVISI_ESKALASI';
     const myDivision = ROLE_DIVISION[role] ?? division ?? null;
@@ -123,6 +129,7 @@ export function DivisionSelectClient({ role, division }: DivisionSelectClientPro
             // switches back to the eskalasi account — hiding the OCS-only green card.
             void mutate('/api/auth/bundle');
 
+            setSwitchNotice(`Switched to ${data?.name || WORKSPACE_SWITCH_ACCOUNT[code] || `Division ${code}`}`);
             const redirectPath = data?.redirectPath || divisionDashboardPath(code);
             window.location.assign(redirectPath);
         } catch (err) {
@@ -167,6 +174,23 @@ export function DivisionSelectClient({ role, division }: DivisionSelectClientPro
                     <p className="text-gray-500 text-base md:text-lg max-w-md mx-auto">
                         Select the module you want to open
                     </p>
+                    {signedInName && (
+                        <div className="mt-5 inline-flex items-center gap-2.5 rounded-full border border-gray-200 bg-white py-1.5 pl-1.5 pr-4 text-left shadow-sm">
+                            <span className="flex h-8 w-8 items-center justify-center rounded-full bg-indigo-100 text-indigo-800">
+                                <UserRound size={16} aria-hidden="true" />
+                            </span>
+                            <span className="leading-tight">
+                                <span className="block text-[11px] text-gray-500">Signed in as</span>
+                                <span className="block text-sm font-bold text-gray-900">{signedInName}</span>
+                            </span>
+                        </div>
+                    )}
+                    {isEskalasi && (
+                        <p className="mt-4 text-sm text-gray-500 max-w-xl mx-auto">
+                            Operational Monitoring and Customer Service Center open that division&rsquo;s own account.
+                            Changes you make there are recorded under that account until you go back to Eskalasi.
+                        </p>
+                    )}
                 </motion.div>
 
                 <div className="w-full max-w-4xl">
@@ -180,6 +204,7 @@ export function DivisionSelectClient({ role, division }: DivisionSelectClientPro
                         {visibleCards.map((card, index) => {
                             const Icon = card.icon;
                             const isSwitching = switchingCode === card.code;
+                            const switchAccount = isEskalasi ? WORKSPACE_SWITCH_ACCOUNT[card.code] : undefined;
                             return (
                                 <motion.button
                                     key={card.code}
@@ -232,6 +257,21 @@ export function DivisionSelectClient({ role, division }: DivisionSelectClientPro
                                                 `}>
                                                     {isSwitching ? 'Opening...' : card.divisionLabel}
                                                 </span>
+                                            </div>
+                                        ) : null}
+
+                                        {switchAccount ? (
+                                            <div
+                                                className="mt-3 flex items-center gap-2 rounded-xl px-3 py-2 text-sm font-semibold"
+                                                style={{ background: '#fff7ed', color: '#9a3412' }}
+                                            >
+                                                <ArrowLeftRight size={16} className="shrink-0" aria-hidden="true" />
+                                                <span>Opens as <strong>{switchAccount}</strong></span>
+                                            </div>
+                                        ) : isEskalasi ? (
+                                            <div className="mt-3 flex items-center gap-2 rounded-xl bg-slate-100 px-3 py-2 text-sm font-semibold text-slate-700">
+                                                <UserRound size={16} className="shrink-0" aria-hidden="true" />
+                                                <span>You stay <strong>{signedInName || 'Eskalasi'}</strong></span>
                                             </div>
                                         ) : null}
                                     </div>

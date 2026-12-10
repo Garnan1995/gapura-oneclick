@@ -230,6 +230,7 @@ export async function POST(request: Request) {
             success: true,
             role: targetUser.role,
             userId: targetUser.id,
+            name: targetUser.full_name || null,
             redirectPath: getDivisionRedirectPath(divisionCode),
         });
     } catch (error) {

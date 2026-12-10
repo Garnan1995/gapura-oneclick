@@ -3,8 +3,8 @@
 
 import Link from 'next/link';
 import Image from 'next/image';
-import { usePathname, useSearchParams, useRouter } from 'next/navigation';
-import { LogOut, Menu, Undo2, UserCog, X } from 'lucide-react';
+import { usePathname, useSearchParams } from 'next/navigation';
+import { ArrowLeftRight, LogOut, Menu, Undo2, UserCog, X } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { useState, useEffect, useMemo, memo, useCallback } from 'react';
 
@@ -14,6 +14,7 @@ import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { performOptimisticLogout } from '@/lib/auth/client-logout';
 import { useStaticData } from '@/lib/swr';
 import { isSidebarNavItemActive } from '@/lib/sidebar-nav-active';
+import { returnToOriginAccount } from '@/lib/workspace-switch';
 
 declare global {
     interface Window {
@@ -47,6 +48,9 @@ interface NavContentProps {
 
     /** Signed-in user's own name; falls back to the role label until it loads. */
     displayName: string | null;
+
+    /** Name of the original (Eskalasi) account while switched into another account. */
+    originName: string | null;
 }
 
 const ROLE_DISPLAY: Record<string, string> = {
@@ -82,7 +86,8 @@ const NavContent = memo(function NavContent({
     switchingOrigin,
     showBell,
     setMobileOpen,
-    displayName
+    displayName,
+    originName
 }: NavContentProps) {
     const roleLabel = resolveRoleDisplayName(role);
     const primaryName = displayName || roleLabel;
@@ -244,6 +249,12 @@ const NavContent = memo(function NavContent({
                                 {primaryName}
                             </p>
                             <p className="text-[9px] md:text-[10px] text-[var(--text-muted)] truncate">{roleLabel}</p>
+                            {canReturnToOrigin && (
+                                <p className="mt-0.5 flex items-center gap-1 text-[9px] md:text-[10px] font-semibold truncate" style={{ color: '#9a3412' }}>
+                                    <ArrowLeftRight size={11} className="shrink-0" aria-hidden="true" />
+                                    via {originName || 'Eskalasi'}
+                                </p>
+                            )}
                         </div>
                         <UserCog
                             size={14}
@@ -266,7 +277,7 @@ const NavContent = memo(function NavContent({
                             className="group/back w-full mb-1.5 flex items-center justify-center gap-2 px-3 py-2.5 rounded-xl text-xs md:text-sm font-bold text-white bg-gradient-to-br from-orange-500 to-amber-600 border border-orange-600/30 shadow-[0_4px_12px_rgba(249,115,22,0.35)] hover:shadow-[0_6px_18px_rgba(249,115,22,0.45)] hover:-translate-y-0.5 active:translate-y-0 active:shadow-[0_2px_8px_rgba(249,115,22,0.35)] transition-all duration-200 disabled:opacity-60"
                         >
                             <Undo2 size={16} className="shrink-0 transition-transform duration-200 group-hover/back:-translate-x-0.5" />
-                            {switchingOrigin ? '...' : 'Back to Workspace'}
+                            {switchingOrigin ? '...' : `Back to ${originName || 'Eskalasi'}`}
                         </button>
                     ) : (
                         <Link
@@ -297,7 +308,6 @@ const NavContent = memo(function NavContent({
 export default function Sidebar({ role, division }: { role: string; division?: string | null }) {
     const pathname = usePathname();
     const searchParams = useSearchParams();
-    const router = useRouter();
     const [loading, setLoading] = useState(false);
     const [mobileOpen, setMobileOpen] = useState(false);
     const [switchingOrigin, setSwitchingOrigin] = useState(false);
@@ -308,6 +318,7 @@ export default function Sidebar({ role, division }: { role: string; division?: s
         accounts: Array<{
             id: string;
             role: string;
+            name?: string | null;
             isCurrent: boolean;
             isOrigin: boolean;
         }>;
@@ -366,29 +377,20 @@ export default function Sidebar({ role, division }: { role: string; division?: s
         void performOptimisticLogout();
     }, []);
 
+    const originName = bundleInfo?.accounts?.find((account) => account.isOrigin)?.name?.trim() || null;
+
     const handleReturnToOrigin = useCallback(async () => {
         if (!bundleInfo?.origin) return;
 
         try {
             setSwitchingOrigin(true);
-            const res = await fetch('/api/auth/switch', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ userId: bundleInfo.origin }),
-            });
-
-            if (!res.ok) {
-                const data = await res.json().catch(() => ({}));
-                throw new Error(data?.error || 'Failed to switch back to escalation');
-            }
-
-            window.location.assign('/dashboard/eskalasi/select');
+            await returnToOriginAccount(bundleInfo.origin, originName);
         } catch (error) {
             console.error('Failed to switch back to eskalasi:', error);
             setSwitchingOrigin(false);
             window.alert(error instanceof Error ? error.message : 'Failed to switch back to escalation');
         }
-    }, [bundleInfo?.origin, router]);
+    }, [bundleInfo?.origin, originName]);
 
     const canReturnToOrigin = Boolean(
         bundleInfo?.origin &&
@@ -408,8 +410,9 @@ export default function Sidebar({ role, division }: { role: string; division?: s
         loading,
         switchingOrigin,
         showBell,
-        setMobileOpen
-    }), [groups, pathname, searchParams, role, currentUser, handleLogout, handleReturnToOrigin, canReturnToOrigin, loading, switchingOrigin, showBell]);
+        setMobileOpen,
+        originName
+    }), [groups, pathname, searchParams, role, currentUser, handleLogout, handleReturnToOrigin, canReturnToOrigin, loading, switchingOrigin, showBell, originName]);
 
     useEffect(() => {
         if (typeof window !== 'undefined') {
