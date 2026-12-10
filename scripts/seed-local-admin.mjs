@@ -15,8 +15,9 @@ const conn = await mysql.createConnection({
   database: process.env.MYSQL_DATABASE || 'gapura_oneclick',
 });
 
-// Ensure at least one station exists
-const stationId = 'cgk-station-001';
+// Ensure at least one station exists. Stations use their code as their id
+// (users and reports store station_id = 'CGK').
+const stationId = 'CGK';
 await conn.query(
   `INSERT IGNORE INTO \`stations\` (\`id\`, \`code\`, \`name\`) VALUES (?, 'CGK', 'Soekarno-Hatta International Airport')`,
   [stationId],
