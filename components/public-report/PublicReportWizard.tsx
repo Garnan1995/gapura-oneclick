@@ -1238,6 +1238,7 @@ export function PublicReportWizard({
     if (fileInputRef.current) {
       fileInputRef.current.value = '';
     }
+    onClosed?.();
   };
 
   // Form-only mode: when mounted with an initialCategory, open that category
@@ -2705,16 +2706,19 @@ export function PublicReportWizard({
         )}
       </AnimatePresence>
 
+      {/* Closing a form must also call onClosed: PublicReportSection only
+          re-opens a form when its category changes, so without it the same
+          tile does nothing until the page is refreshed. */}
       {showJoumpaForm && (
         <PublicJoumpaForm
-          onClose={() => setShowJoumpaForm(false)}
+          onClose={() => { setShowJoumpaForm(false); onClosed?.(); }}
           quickAccessSessionId={quickAccessSessionId}
         />
       )}
 
       {showIrregularityForm && (
         <PublicIrregularityForm
-          onClose={() => setShowIrregularityForm(false)}
+          onClose={() => { setShowIrregularityForm(false); onClosed?.(); }}
           quickAccessSessionId={quickAccessSessionId}
         />
       )}
