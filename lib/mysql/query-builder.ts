@@ -216,6 +216,20 @@ function buildSinglePostgrestToken(token: string, params: unknown[]): string | n
   return `${qCol} ${sqlOp} ?`;
 }
 
+/**
+ * Quotes a filter column. Besides plain columns it accepts PostgREST's JSON path
+ * syntax on a JSON (longtext) column: `payload->>success` compares the field as
+ * text, `payload->success` as JSON. Supabase code filters this way; without it
+ * the query fails with "Invalid SQL identifier".
+ */
+function quoteFilterColumn(col: string): string {
+  const json = /^([a-zA-Z0-9_]+)(->>?)([a-zA-Z0-9_]+)$/.exec(col);
+  if (!json) return quoteIdent(col);
+  const [, column, arrow, key] = json;
+  const extract = `JSON_EXTRACT(${quoteIdent(column)}, '$.${key}')`;
+  return arrow === '->>' ? `JSON_UNQUOTE(${extract})` : extract;
+}
+
 function buildWhereSql(filters: FilterClause[]): { sql: string; params: unknown[] } {
   if (filters.length === 0) return { sql: '', params: [] };
   const parts: string[] = [];
@@ -223,7 +237,7 @@ function buildWhereSql(filters: FilterClause[]): { sql: string; params: unknown[
 
   for (const f of filters) {
     if (f.kind === 'cmp') {
-      const qCol = quoteIdent(f.col);
+      const qCol = quoteFilterColumn(f.col);
       if (f.val === null) {
         parts.push(f.op === '!=' ? `${qCol} IS NOT NULL` : `${qCol} IS NULL`);
       } else {
@@ -231,7 +245,7 @@ function buildWhereSql(filters: FilterClause[]): { sql: string; params: unknown[
         params.push(toMysqlValue(f.val, f.col));
       }
     } else if (f.kind === 'is') {
-      const qCol = quoteIdent(f.col);
+      const qCol = quoteFilterColumn(f.col);
       if (f.val === null) parts.push(`${qCol} IS NULL`);
       else if (f.val === true) parts.push(`${qCol} = 1`);
       else if (f.val === false) parts.push(`${qCol} = 0`);
@@ -239,7 +253,7 @@ function buildWhereSql(filters: FilterClause[]): { sql: string; params: unknown[
         parts.push(`${qCol} IS NULL`);
       }
     } else if (f.kind === 'in') {
-      const qCol = quoteIdent(f.col);
+      const qCol = quoteFilterColumn(f.col);
       if (!f.vals || f.vals.length === 0) {
         parts.push(f.negate ? '1 = 1' : '1 = 0');
       } else {
@@ -248,11 +262,11 @@ function buildWhereSql(filters: FilterClause[]): { sql: string; params: unknown[
         for (const v of f.vals) params.push(toMysqlValue(v, f.col));
       }
     } else if (f.kind === 'contains') {
-      const qCol = quoteIdent(f.col);
+      const qCol = quoteFilterColumn(f.col);
       parts.push(`JSON_CONTAINS(${qCol}, ?)`);
       params.push(JSON.stringify(f.val));
     } else if (f.kind === 'not') {
-      const qCol = quoteIdent(f.col);
+      const qCol = quoteFilterColumn(f.col);
       if (f.op === 'is' && f.val === null) {
         parts.push(`${qCol} IS NOT NULL`);
       } else if (f.op === 'in') {
