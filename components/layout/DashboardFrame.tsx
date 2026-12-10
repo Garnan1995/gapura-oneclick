@@ -75,7 +75,7 @@ export function DashboardFrame({ role, division, children }: { role: string; div
         </div>
       </main>
       {!isEskalasi && <MobileNavWrapper role={role} division={division} />}
-      <SwitchNotice />
+      <SwitchNotice aboveBottomNav={!isEskalasi} />
     </div>
   );
 }
