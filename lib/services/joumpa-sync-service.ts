@@ -2,6 +2,9 @@ import 'server-only';
 
 import { supabaseAdmin } from '@/lib/supabase-admin';
 import { getGoogleSheets } from '@/lib/google-sheets';
+
+const JOUMPA_HEADER_TTL_MS = 60 * 60 * 1000;
+let joumpaHeaderCache: { headers: string[]; at: number } | null = null;
 import {
   JOUMPA_SHEET_ID,
   JOUMPA_SHEET_NAME,
@@ -373,11 +376,19 @@ export class JoumpaSyncService {
     const record = buildRecordFromForm(input);
     const sheets = await getGoogleSheets();
 
-    const headerRes = await sheets.spreadsheets.values.get({
-      spreadsheetId: JOUMPA_SHEET_ID,
-      range: `'${JOUMPA_SHEET_NAME}'!1:1`,
-    });
-    const headers = ((headerRes.data.values?.[0] || []) as string[]).map((h) => clean(h));
+    // The header row rarely changes; re-reading it cost a Sheets round trip
+    // (0.4-1 s) on every submission. Cached for an hour, as reports-service does.
+    let headers = joumpaHeaderCache && Date.now() - joumpaHeaderCache.at < JOUMPA_HEADER_TTL_MS
+      ? joumpaHeaderCache.headers
+      : null;
+    if (!headers) {
+      const headerRes = await sheets.spreadsheets.values.get({
+        spreadsheetId: JOUMPA_SHEET_ID,
+        range: `'${JOUMPA_SHEET_NAME}'!1:1`,
+      });
+      headers = ((headerRes.data.values?.[0] || []) as string[]).map((h) => clean(h));
+      if (headers.length > 0) joumpaHeaderCache = { headers, at: Date.now() };
+    }
 
     const appendRes = await sheets.spreadsheets.values.append({
       spreadsheetId: JOUMPA_SHEET_ID,

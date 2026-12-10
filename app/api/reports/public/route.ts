@@ -160,14 +160,11 @@ export async function POST(request: Request) {
       throw linkError;
     }
 
-    await Promise.all([
-      persistReportMetadata(newReport, { markSynced: true }).catch((persistError) => {
-        console.warn('[Public Report] Metadata persistence failed (non-blocking):', persistError);
-      }),
-      notifyNewRecordEmail(newReport, 'public').catch((notificationError) => {
-        console.warn('[Public Report] New-record notification failed:', notificationError);
-      }),
-    ]);
+    // The DB row must exist before responding: the Finish step looks the report
+    // up by id straight away.
+    await persistReportMetadata(newReport, { markSynced: true }).catch((persistError) => {
+      console.warn('[Public Report] Metadata persistence failed (non-blocking):', persistError);
+    });
 
     const targetDivision = newReport.esklasi_divisi;
 
@@ -175,6 +172,12 @@ export async function POST(request: Request) {
     // outside the request lifecycle risks being killed mid-flight once the
     // response is sent on serverless. after() guarantees it runs to completion.
     after(async () => {
+      // The "New record" email used to be awaited before the response: an SMTP
+      // connect + login + send added 2-3 s to every submission while the
+      // reporter watched the spinner, though its failure was ignored anyway.
+      await notifyNewRecordEmail(newReport, 'public').catch((notificationError) => {
+        console.warn('[Public Report] New-record notification failed:', notificationError);
+      });
       if (targetDivision) {
         await notifyNewReport(
           String(newReport.id || newReport.original_id || ''),
